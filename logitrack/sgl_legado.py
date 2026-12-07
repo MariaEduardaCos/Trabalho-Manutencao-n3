@@ -160,9 +160,10 @@ class SistemaGestaoLogistica:
         return round(base + imp, 2)
 
     def atualizar_status_entrega(self, id_pedido, novo_status):
-        # BUG 2: Permite cancelar pedido já entregue sem bloquear ou estornar faturamento
         for item in DB_ENTREGAS:
             if item["id"] == id_pedido:
+                if item["status"] == "ENTREGUE" and novo_status == "CANCELADO":
+                    return False
                 item["status"] = novo_status
                 LOGS_SISTEMA.append(
                     f"[STATUS] Pedido {id_pedido} (CPF {item['cpf']}) alterado para {novo_status}"
