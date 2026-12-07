@@ -14,7 +14,18 @@ def perigoso(peso, distancia):
     return peso * 4.5 + distancia * 2.50 + 400
 
 
+class LimiteFreteExcedido(ValueError):
+    """Peso ou distância incompatível com a modalidade escolhida."""
+
+
+def drone_urbano(peso, distancia):
+    if not (0 < peso <= 15 and 0 < distancia <= 30):
+        raise LimiteFreteExcedido("DRONE_URBANO aceita até 15 kg e 30 km")
+    return 45.0 + 1.80 * distancia
+
+
 FRETES_PADRAO = {
+    "DRONE_URBANO": drone_urbano,
     "RODOVIARIO_PADRAO": rodoviario,
     "EXPRESSO_AEREO": aereo,
     "REFRIGERADO": refrigerado,
