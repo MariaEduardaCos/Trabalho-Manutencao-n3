@@ -4,22 +4,26 @@ import sgl_legado
 
 
 @pytest.mark.parametrize(
-    ("tipo_carga", "cliente_vip", "seguro_esperado", "desconto_esperado", "total_esperado"),
+    ("tipo_carga", "cliente_vip", "valor_declarado", "seguro_esperado",
+     "desconto_esperado", "total_esperado"),
     [
-        ("GERAL", False, 100.00, 0.00, 139.59),
-        ("GERAL", True, 100.00, 6.98, 132.61),
-        ("ELETRONICOS", False, 150.00, 0.00, 189.59),
-        ("PERECIVEIS", False, 130.00, 0.00, 169.59),
+        ("GERAL", False, 4000, 100.00, 0.00, 139.59),
+        ("GERAL", True, 4000, 100.00, 6.98, 132.61),
+        ("ELETRONICOS", False, 4000, 150.00, 0.00, 189.59),
+        ("PERECIVEIS", False, 4000, 130.00, 0.00, 169.59),
+        ("GERAL", False, 0, 0.00, 0.00, 39.59),
+        ("GERAL", True, 0, 0.00, 1.98, 50.00),
+        ("GERAL", True, 420, 10.50, 2.50, 50.00),
+        # Escolhe o seguro para chegar exatamente ao piso após desconto de 5%.
+        ("GERAL", True, (50 / 0.95 - 39.59) / 0.025, 13.04, 2.63, 50.00),
     ],
-    ids=["cliente-comum", "cliente-vip", "eletronicos", "pereciveis"],
+    ids=["cliente-comum", "cliente-vip", "eletronicos", "pereciveis",
+         "comum-abaixo-do-piso", "vip-abaixo-do-piso",
+         "vip-cruza-piso-com-desconto", "vip-exatamente-no-piso"],
 )
 def test_pedido_com_seguro_e_desconto(
-    monkeypatch,
-    tipo_carga,
-    cliente_vip,
-    seguro_esperado,
-    desconto_esperado,
-    total_esperado
+    monkeypatch, tipo_carga, cliente_vip, valor_declarado,
+    seguro_esperado, desconto_esperado, total_esperado,
 ):
     monkeypatch.setattr(sgl_legado, "DB_ENTREGAS", [])
     monkeypatch.setattr(sgl_legado, "LOGS_SISTEMA", [])
@@ -43,7 +47,7 @@ def test_pedido_com_seguro_e_desconto(
         tipo_carga=tipo_carga,
         modalidade="RODOVIARIO_PADRAO",
         cliente_vip=cliente_vip,
-        valor_declarado=4000.00,
+        valor_declarado=valor_declarado,
     )
 
     assert pedido["valor_frete"] == 37.00
