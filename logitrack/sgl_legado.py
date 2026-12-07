@@ -1,18 +1,29 @@
 import datetime
 import json
 
+from apresentacao import MASCARA_DADO_PESSOAL, relatorio_financeiro
+from precificacao import (
+    FRETES_PADRAO, aplicar_desconto, calcular_imposto, calcular_seguro,
+)
+from repositorio import RepositorioEntregas, RepositorioMemoria
+
 # Variáveis globais compartilhadas (Alto acoplamento)
 DB_ENTREGAS = []
 LOGS_SISTEMA = []
 TAXA_BASE_SEGURO = 0.025
-MASCARA_DADO_PESSOAL = "***"
 
 
 class SistemaGestaoLogistica:
-    """God Class: acumula regras de negócio, cálculo de frete, impostos,
-    persistência, formatação de relatórios e envio de notificações."""
+    """Fachada para pedidos, cotações e consulta das entregas."""
 
-    def __init__(self):
+    def __init__(self, repositorio: RepositorioEntregas | None = None,
+                 fretes=None):
+        self.repositorio = (
+            RepositorioMemoria(DB_ENTREGAS) if repositorio is None else repositorio
+        )
+        self.fretes = FRETES_PADRAO.copy()
+        if fretes is not None:
+            self.fretes.update(fretes)
         self.total_faturado = 0.0
         self.erros = 0
 
@@ -45,57 +56,19 @@ class SistemaGestaoLogistica:
             )
             return {"status": "erro", "mensagem": "Peso ou distância inválidos"}
 
-        # Cálculo de frete (Switch/If-Else gigante - Violação de OCP)
-        valor_frete = 0.0
-        if modalidade == "RODOVIARIO_PADRAO":
-            valor_frete = (peso_kg * 1.8) + (distancia_km * 0.95)
-            if peso_kg > 500:
-                valor_frete += 120.0
-        elif modalidade == "EXPRESSO_AEREO":
-            valor_frete = (peso_kg * 5.4) + (distancia_km * 2.10) + 85.0
-            if peso_kg > 100:
-                valor_frete += 300.0
-        elif modalidade == "REFRIGERADO":
-            valor_frete = (peso_kg * 3.2) + (distancia_km * 1.65)
-            if distancia_km > 300:
-                valor_frete += 210.0
-        elif modalidade == "CARGA_PERIGOSA":
-            valor_frete = (peso_kg * 4.5) + (distancia_km * 2.50) + 400.0
-        else:
+        estrategia = self.fretes.get(modalidade)
+        if estrategia is None:
             LOGS_SISTEMA.append(
                 f"[ERRO] Modalidade {modalidade} desconhecida para CPF {MASCARA_DADO_PESSOAL}"
             )
             return {"status": "erro", "mensagem": "Modalidade inválida"}
 
-        # Regra de imposto estadual (Duplicated Code proposital)
-        imposto = 0.0
-        if estado_origem == estado_destino:
-            imposto = valor_frete * 0.07
-        else:
-            if estado_destino in ["SP", "RJ", "MG", "PR", "SC", "RS"]:
-                imposto = valor_frete * 0.12
-            else:
-                imposto = valor_frete * 0.18
-
-        # Seguro da carga
-        seguro = valor_declarado * TAXA_BASE_SEGURO
-        if tipo_carga == "ELETRONICOS":
-            seguro = seguro * 1.5
-        elif tipo_carga == "PERECIVEIS":
-            seguro = seguro * 1.3
-
-        subtotal = valor_frete + imposto + seguro
-
-        desconto = 0.0
-        if cliente_vip:
-            if subtotal > 1000:
-                desconto = subtotal * 0.15
-            else:
-                desconto = subtotal * 0.05
-
-        total_final = subtotal - desconto
-        if cliente_vip:
-            total_final = max(total_final, 50.0)
+        valor_frete = estrategia(peso_kg, distancia_km)
+        imposto = calcular_imposto(valor_frete, estado_origem, estado_destino)
+        seguro = calcular_seguro(valor_declarado, tipo_carga, TAXA_BASE_SEGURO)
+        desconto, total_final = aplicar_desconto(
+            valor_frete + imposto + seguro, cliente_vip
+        )
 
         registro = {
             "id": id_pedido,
@@ -115,7 +88,7 @@ class SistemaGestaoLogistica:
             "status": "PENDENTE_COLETA",
             "data_criacao": datetime.datetime.now().isoformat(),
         }
-        DB_ENTREGAS.append(registro)
+        self.repositorio.adicionar(registro)
         self.total_faturado += total_final
 
         LOGS_SISTEMA.append(
@@ -126,64 +99,35 @@ class SistemaGestaoLogistica:
         print(f"Enviando e-mail para {MASCARA_DADO_PESSOAL}: Seu pedido {id_pedido} foi registrado!")
         return registro
 
-    # Duplicated Code
     def simular_cotacao_rapida(self, peso_kg, distancia_km, estado_origem, estado_destino, modalidade):
         if peso_kg <= 0 or distancia_km <= 0:
             return -1
 
-        base = 0.0
-        if modalidade == "RODOVIARIO_PADRAO":
-            base = (peso_kg * 1.8) + (distancia_km * 0.95)
-            if peso_kg > 500:
-                base += 120.0
-        elif modalidade == "EXPRESSO_AEREO":
-            base = (peso_kg * 5.4) + (distancia_km * 2.10) + 85.0
-            if peso_kg > 100:
-                base += 300.0
-        elif modalidade == "REFRIGERADO":
-            base = (peso_kg * 3.2) + (distancia_km * 1.65)
-            if distancia_km > 300:
-                base += 210.0
-        elif modalidade == "CARGA_PERIGOSA":
-            base = (peso_kg * 4.5) + (distancia_km * 2.50) + 400.0
-        else:
+        estrategia = self.fretes.get(modalidade)
+        if estrategia is None:
             return -1
-
-        imp = 0.0
-        if estado_origem == estado_destino:
-            imp = base * 0.07
-        else:
-            if estado_destino in ["SP", "RJ", "MG", "PR", "SC", "RS"]:
-                imp = base * 0.12
-            else:
-                imp = base * 0.18
-
-        return round(base + imp, 2)
+        base = estrategia(peso_kg, distancia_km)
+        imposto = calcular_imposto(base, estado_origem, estado_destino)
+        return round(base + imposto, 2)
 
     def atualizar_status_entrega(self, id_pedido, novo_status):
-        for item in DB_ENTREGAS:
-            if item["id"] == id_pedido:
-                if item["status"] == "ENTREGUE" and novo_status == "CANCELADO":
-                    return False
-                item["status"] = novo_status
-                LOGS_SISTEMA.append(
-                    f"[STATUS] Pedido {id_pedido} (CPF {MASCARA_DADO_PESSOAL}) alterado para {novo_status}"
-                )
-                return True
-        return False
+        item = self.repositorio.buscar(id_pedido)
+        if item is None:
+            return False
+        if item["status"] == "ENTREGUE" and novo_status == "CANCELADO":
+            return False
+        self.repositorio.atualizar_status(id_pedido, novo_status)
+        LOGS_SISTEMA.append(
+            f"[STATUS] Pedido {id_pedido} (CPF {MASCARA_DADO_PESSOAL}) "
+            f"alterado para {novo_status}"
+        )
+        return True
 
     def gerar_relatorio_financeiro_texto(self):
-        linhas = ["=== RELATÓRIO FINANCEIRO SGL ==="]
-        for e in DB_ENTREGAS:
-            linhas.append(
-                f"ID: {e['id']} | Cliente: {e['cliente']} ({MASCARA_DADO_PESSOAL}) | "
-                f"Status: {e['status']} | Total: R$ {e['total']}"
-            )
-        linhas.append(f"FATURAMENTO ACUMULADO: R$ {round(self.total_faturado, 2)}")
-        return "\n".join(linhas)
+        return relatorio_financeiro(self.repositorio.listar(), self.total_faturado)
 
     def exportar_dados_json(self):
-        return json.dumps(DB_ENTREGAS, indent=2, ensure_ascii=False)
+        return json.dumps(self.repositorio.listar(), indent=2, ensure_ascii=False)
 
 
 # Dead Code
