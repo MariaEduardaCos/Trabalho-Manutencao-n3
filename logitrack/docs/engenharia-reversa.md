@@ -101,4 +101,4 @@ Para 10 kg, 20 km, modalidade `RODOVIARIO_PADRAO` e trajeto SP → SP:
 - Imposto = `0,07 × 37,00` = R$ 2,59.
 - Cotação esperada = R$ 39,59.
 
-A execução de simular_cotacao_rapida com esses dados retornou 39.59, configurando o cálculo manual.
+A execução de simular_cotacao_rapida com esses dados retornou 39.59, confirmando o cálculo manual.
