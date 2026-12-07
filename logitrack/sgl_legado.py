@@ -5,6 +5,7 @@ import json
 DB_ENTREGAS = []
 LOGS_SISTEMA = []
 TAXA_BASE_SEGURO = 0.025
+MASCARA_DADO_PESSOAL = "***"
 
 
 class SistemaGestaoLogistica:
@@ -40,7 +41,7 @@ class SistemaGestaoLogistica:
         if peso_kg <= 0 or distancia_km <= 0:
             self.erros += 1
             LOGS_SISTEMA.append(
-                f"[ERRO] Pedido {id_pedido} do CPF {cpf_cliente} inválido."
+                f"[ERRO] Pedido {id_pedido} do CPF {MASCARA_DADO_PESSOAL} inválido."
             )
             return {"status": "erro", "mensagem": "Peso ou distância inválidos"}
 
@@ -62,7 +63,7 @@ class SistemaGestaoLogistica:
             valor_frete = (peso_kg * 4.5) + (distancia_km * 2.50) + 400.0
         else:
             LOGS_SISTEMA.append(
-                f"[ERRO] Modalidade {modalidade} desconhecida para CPF {cpf_cliente}"
+                f"[ERRO] Modalidade {modalidade} desconhecida para CPF {MASCARA_DADO_PESSOAL}"
             )
             return {"status": "erro", "mensagem": "Modalidade inválida"}
 
@@ -117,13 +118,12 @@ class SistemaGestaoLogistica:
         DB_ENTREGAS.append(registro)
         self.total_faturado += total_final
 
-        # Violação de LGPD: dados sensíveis em texto puro nos logs
         LOGS_SISTEMA.append(
             f"[INFO] {datetime.datetime.now()} - Pedido {id_pedido} criado para {nome_cliente} "
-            f"(CPF: {cpf_cliente} | Email: {email_cliente}). Total: R$ {total_final:.2f}"
+            f"(CPF: {MASCARA_DADO_PESSOAL} | Email: {MASCARA_DADO_PESSOAL}). Total: R$ {total_final:.2f}"
         )
 
-        print(f"Enviando e-mail para {email_cliente}: Seu pedido {id_pedido} foi registrado!")
+        print(f"Enviando e-mail para {MASCARA_DADO_PESSOAL}: Seu pedido {id_pedido} foi registrado!")
         return registro
 
     # Duplicated Code
@@ -167,7 +167,7 @@ class SistemaGestaoLogistica:
                     return False
                 item["status"] = novo_status
                 LOGS_SISTEMA.append(
-                    f"[STATUS] Pedido {id_pedido} (CPF {item['cpf']}) alterado para {novo_status}"
+                    f"[STATUS] Pedido {id_pedido} (CPF {MASCARA_DADO_PESSOAL}) alterado para {novo_status}"
                 )
                 return True
         return False
@@ -176,7 +176,7 @@ class SistemaGestaoLogistica:
         linhas = ["=== RELATÓRIO FINANCEIRO SGL ==="]
         for e in DB_ENTREGAS:
             linhas.append(
-                f"ID: {e['id']} | Cliente: {e['cliente']} ({e['cpf']}) | "
+                f"ID: {e['id']} | Cliente: {e['cliente']} ({MASCARA_DADO_PESSOAL}) | "
                 f"Status: {e['status']} | Total: R$ {e['total']}"
             )
         linhas.append(f"FATURAMENTO ACUMULADO: R$ {round(self.total_faturado, 2)}")
