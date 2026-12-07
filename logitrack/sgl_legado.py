@@ -85,7 +85,6 @@ class SistemaGestaoLogistica:
 
         subtotal = valor_frete + imposto + seguro
 
-        # BUG 1: Ignora o piso mínimo operacional de R$ 50,00 após desconto VIP
         desconto = 0.0
         if cliente_vip:
             if subtotal > 1000:
@@ -94,6 +93,8 @@ class SistemaGestaoLogistica:
                 desconto = subtotal * 0.05
 
         total_final = subtotal - desconto
+        if cliente_vip:
+            total_final = max(total_final, 50.0)
 
         registro = {
             "id": id_pedido,
