@@ -3,7 +3,7 @@ import json
 
 from apresentacao import MASCARA_DADO_PESSOAL, relatorio_financeiro
 from precificacao import (
-    FRETES_PADRAO, aplicar_desconto, calcular_imposto, calcular_seguro,
+    LimiteFreteExcedido, FRETES_PADRAO, aplicar_desconto, calcular_imposto, calcular_seguro,
 )
 from repositorio import RepositorioEntregas, RepositorioMemoria
 
@@ -63,7 +63,12 @@ class SistemaGestaoLogistica:
             )
             return {"status": "erro", "mensagem": "Modalidade inválida"}
 
-        valor_frete = estrategia(peso_kg, distancia_km)
+        try:
+            valor_frete = estrategia(peso_kg, distancia_km)
+        except LimiteFreteExcedido as erro:
+            self.erros += 1
+            LOGS_SISTEMA.append(f"[ERRO] Pedido {id_pedido}: {erro}")
+            return {"status": "erro", "mensagem": str(erro)}
         imposto = calcular_imposto(valor_frete, estado_origem, estado_destino)
         seguro = calcular_seguro(valor_declarado, tipo_carga, TAXA_BASE_SEGURO)
         desconto, total_final = aplicar_desconto(
@@ -106,7 +111,10 @@ class SistemaGestaoLogistica:
         estrategia = self.fretes.get(modalidade)
         if estrategia is None:
             return -1
-        base = estrategia(peso_kg, distancia_km)
+        try:
+            base = estrategia(peso_kg, distancia_km)
+        except LimiteFreteExcedido:
+            return -1
         imposto = calcular_imposto(base, estado_origem, estado_destino)
         return round(base + imposto, 2)
 
