@@ -118,6 +118,16 @@ class SistemaGestaoLogistica:
         imposto = calcular_imposto(base, estado_origem, estado_destino)
         return round(base + imposto, 2)
 
+    def cotar_json(self, peso_kg, distancia_km, estado_origem,
+                   estado_destino, modalidade, *, prazos=None):
+        """Retorna o valor e o prazo comercial da modalidade em dias úteis."""
+        from cotacao import serializar_cotacao
+
+        valor = self.simular_cotacao_rapida(
+            peso_kg, distancia_km, estado_origem, estado_destino, modalidade
+        )
+        return serializar_cotacao(valor, modalidade, prazos)
+
     def atualizar_status_entrega(self, id_pedido, novo_status):
         item = self.repositorio.buscar(id_pedido)
         if item is None:
