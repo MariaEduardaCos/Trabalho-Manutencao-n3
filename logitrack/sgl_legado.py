@@ -107,13 +107,16 @@ class SistemaGestaoLogistica:
 
         LOGS_SISTEMA.append(
             f"[INFO] {datetime.datetime.now()} - Pedido {id_pedido} criado para {nome_cliente} "
-            f"(CPF: {MASCARA_DADO_PESSOAL} | Email: {MASCARA_DADO_PESSOAL}). Total: R$ {total_final:.2f}"
+            f"(CPF: {MASCARA_DADO_PESSOAL} | Email: {MASCARA_DADO_PESSOAL}). "
+            f"Total: R$ {total_final:.2f}"
         )
 
-        print(f"Enviando e-mail para {MASCARA_DADO_PESSOAL}: Seu pedido {id_pedido} foi registrado!")
+        print(f"Enviando e-mail para {MASCARA_DADO_PESSOAL}: "
+              f"Seu pedido {id_pedido} foi registrado!")
         return registro
 
-    def simular_cotacao_rapida(self, peso_kg, distancia_km, estado_origem, estado_destino, modalidade):
+    def simular_cotacao_rapida(self, peso_kg, distancia_km, estado_origem,
+                               estado_destino, modalidade):
         if peso_kg <= 0 or distancia_km <= 0:
             return -1
 
@@ -156,11 +159,3 @@ class SistemaGestaoLogistica:
 
     def exportar_dados_json(self):
         return json.dumps(self.repositorio.listar(), indent=2, ensure_ascii=False)
-
-
-# Dead Code
-def calcular_rota_antiga_v1(x, y, z):
-    temp = x * 2 + y
-    if z > 10:
-        return temp * 0.9
-    return temp
