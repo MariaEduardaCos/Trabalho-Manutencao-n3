@@ -99,6 +99,7 @@ def test_desconto_vip_no_limite_do_subtotal(
     assert pedido["desconto"] == desconto_esperado
     assert pedido["total"] == total_esperado
 
+
 @pytest.mark.parametrize(
     ("peso_kg", "distancia_km", "modalidade", "mensagem", "erros_esperados"),
     [

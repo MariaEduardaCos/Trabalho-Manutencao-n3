@@ -15,6 +15,7 @@ def test_cotacao_rodoviaria_na_mesma_uf():
 
     assert valor == 39.59
 
+
 @pytest.mark.parametrize(
     ("peso_kg", "valor_esperado"),
     [
@@ -34,6 +35,7 @@ def test_adicional_rodoviario_no_limite_de_peso(peso_kg, valor_esperado):
     )
 
     assert valor == valor_esperado
+
 
 @pytest.mark.parametrize(
     ("modalidade", "peso_kg", "distancia_km", "valor_esperado"),
@@ -78,6 +80,7 @@ def test_imposto_na_cotacao_interestadual(estado_destino, valor_esperado):
     )
 
     assert valor == valor_esperado
+
 
 @pytest.mark.parametrize(
     ("peso_kg", "distancia_km", "modalidade"),
