@@ -24,8 +24,17 @@ class SistemaGestaoLogistica:
         self.fretes = FRETES_PADRAO.copy()
         if fretes is not None:
             self.fretes.update(fretes)
-        self.total_faturado = 0.0
+        self._total_memoria = 0.0
         self.erros = 0
+
+    @property
+    def total_faturado(self):
+        consultar = getattr(self.repositorio, "faturamento", None)
+        return consultar() if consultar is not None else self._total_memoria
+
+    @total_faturado.setter
+    def total_faturado(self, valor):
+        self._total_memoria = valor
 
     # Long Method + Long Parameter List + Data Clumps
     def processar_pedido_entrega(
@@ -94,7 +103,7 @@ class SistemaGestaoLogistica:
             "data_criacao": datetime.datetime.now().isoformat(),
         }
         self.repositorio.adicionar(registro)
-        self.total_faturado += total_final
+        self._total_memoria += total_final
 
         LOGS_SISTEMA.append(
             f"[INFO] {datetime.datetime.now()} - Pedido {id_pedido} criado para {nome_cliente} "
@@ -134,7 +143,8 @@ class SistemaGestaoLogistica:
             return False
         if item["status"] == "ENTREGUE" and novo_status == "CANCELADO":
             return False
-        self.repositorio.atualizar_status(id_pedido, novo_status)
+        if self.repositorio.atualizar_status(id_pedido, novo_status) is False:
+            return False
         LOGS_SISTEMA.append(
             f"[STATUS] Pedido {id_pedido} (CPF {MASCARA_DADO_PESSOAL}) "
             f"alterado para {novo_status}"
