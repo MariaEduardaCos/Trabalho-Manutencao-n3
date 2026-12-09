@@ -43,14 +43,43 @@ capacidade. As estimativas abaixo são iniciais e incluem implementação e test
 
 | Ticket | Tipo | Impacto | Urgência | Prioridade | Estimativa | Justificativa |
 |---|---|---|---|---|---|---|
-| T101 | Corretiva | Alto | Alta | P1 | 2 h | O sistema permite cancelar uma entrega concluída, comprometendo o histórico. |
-| T102 | Corretiva | Alto | Alta | P1 | 2 h | O defeito já permite cobrar pedidos VIP abaixo do piso operacional. |
-| T103 | Corretiva | Alto | Alta | P1 | 3 h |CPF e e-mail ficam expostos em saídas produzidas durante o uso normal. |
+| T101 | Corretiva imediata | Alto | Alta | P1 | 2 h | O sistema permite cancelar uma entrega concluída, comprometendo o histórico. |
+| T102 | Corretiva imediata | Alto | Alta | P1 | 2 h | O defeito já permite cobrar pedidos VIP abaixo do piso operacional. |
+| T103 | Corretiva imediata | Alto | Alta | P1 | 3 h |CPF e e-mail ficam expostos em saídas produzidas durante o uso normal. |
 | T104 | Preventiva | Alto | Média | P2 | 6 h | A classe concentra várias responsabilidades, aumentando o risco de regressão. |
-| T105 | Evolutiva | Médio | Média | P2 | 3 h | A modalidade de drone amplia o serviço e pode ser entregue após as correções prioritárias. |
-| T106 | Evolutiva | Médio | Média | P2 | 4 h | A resposta JSON atende um novo consumidor e exige definir a política de prazo em dias úteis. |
-| T107 | Evolutiva | Alto | Média | P2 | 5 h | Os registros em memória desaparecem no reinício. A persistência exige mudança planejada e teste de recuperação. |
+| T105 | Perfectiva | Médio | Média | P2 | 3 h | A modalidade de drone amplia o serviço e pode ser entregue após as correções prioritárias. |
+| T106 | Adaptativa | Médio | Média | P2 | 4 h | A resposta JSON atende um novo consumidor e exige definir a política de prazo em dias úteis. |
+| T107 | Adaptativa | Alto | Média | P2 | 5 h | Os registros em memória desaparecem no reinício. A persistência exige mudança planejada e teste de recuperação. |
 | T108 | Preventiva | Médio | Média | P2 | 4 h | As cópias das fórmulas podem divergir quando uma modalidade ou imposto mudar. |
+
+Classificação segundo a ISO/IEC/IEEE 14764:
+
+- Corretiva imediata: falha ativa em produção que não pode esperar o ciclo
+  (T101 histórico financeiro, T102 prejuízo por entrega, T103 violação da LGPD).
+- Corretiva adiada: falha conhecida com contorno aceitável, agendada para o
+  ciclo seguinte. Nenhum dos oito tickets se enquadrou, pois todas as falhas
+  relatadas tinham impacto alto e estavam ativas.
+- Adaptativa: ajuste a um ambiente ou interface externa que mudou
+  (T106 contrato JSON exigido pelo portal, T107 migração para contêineres
+  sem disco volátil).
+- Perfectiva: nova funcionalidade ou melhoria pedida pelo negócio
+  (T105 modalidade DRONE_URBANO).
+- Preventiva: reduz o risco de falhas futuras sem mudar o comportamento
+  (T104 decomposição SOLID, T108 DRY, código morto e linter).
+
+### Ciclo de vida do chamado
+
+```mermaid
+flowchart LR
+    R[Registro - L1<br>relato, esperado, impacto] --> T{Triagem - L2<br>impacto x urgência}
+    T -->|reproduzido| P[Prioridade P1/P2/P3<br>e tipo ISO 14764]
+    T -->|falta informação| R
+    P --> K[Kanban: A fazer]
+    K --> A[Em andamento - L3<br>branch, código, teste]
+    A --> E[Em teste<br>pytest, flake8, revisão do PR]
+    E -->|falhou| A
+    E --> D[Concluído<br>merge na main e evidência na Issue]
+```
 
 ## 4. Padrões, Git e débito técnico
 
@@ -70,6 +99,16 @@ verificação e o número da Issue. Revisar os arquivos antes do merge.
 | DB_ENTREGAS é uma lista global em memória | O estado desaparece ao reiniciar e pode vazar de um teste para outro. | TEC02 isola os testes e T107 introduz Repository. |
 
 ## 5. Como medir o atendimento
+
+| Criticidade | SLI (indicador) | SLO (meta interna) | SLA (compromisso) |
+|---|---|---|---|
+| P1 | % de chamados com primeira triagem em até 4 h úteis; % resolvidos em até 2 dias úteis | 95% triados em 4 h; 90% resolvidos em 2 dias úteis | 90% triados em 4 h; resolução em até 3 dias úteis |
+| P2 | % com triagem em até 1 dia útil; % resolvidos dentro do ciclo semanal | 95% triados em 1 dia; 85% resolvidos no ciclo | 90% triados em 1 dia; resolução em até 2 ciclos |
+| P3 | % com triagem em até 3 dias úteis | 90% triados em 3 dias | Triagem em até 5 dias úteis; resolução conforme capacidade |
+
+O detalhamento abaixo mostra como o indicador de P1 é apurado; P2 e P3
+seguem a mesma regra de janela útil.
+
 
 Para este trabalho, propõe-se medir a primeira resposta de triagem às Issues P1.
 A resposta deve registrar a reprodução da falha ou indicar qual informação

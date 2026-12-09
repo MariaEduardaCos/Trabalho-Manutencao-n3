@@ -4,6 +4,21 @@ Manter o ponto de entrada numérico e o contrato JSON de cotar_json. Colocar
 o roteador antes do calculador; manter o adaptador JSON e a tabela de prazos
 depois dele. O legado de referência é a cotação de 8c99f13.
 
+```mermaid
+flowchart LR
+    Portal[Portal web / clientes] --> G[API Gateway<br>roteador Strangler]
+    G -->|flag desligada ou grupo fora do rollout| M[Monólito SGL<br>simular_cotacao_rapida]
+    G -->|grupo liberado por hash do cliente| MS[Microsserviço de cotação]
+    G -.->|shadow: cópia sem efeito| MS
+    MS --> CMP[Comparador de resultados<br>logs sem CPF/e-mail]
+    M --> CMP
+    CFG[(Configuração de flags<br>por modalidade e %)] --> G
+```
+
+Roteamento: o gateway decide por modalidade e pelo hash estável do
+identificador do cliente. Rollback: desligar a flag na configuração faz
+todo o tráfego voltar ao monólito na próxima requisição, sem novo deploy.
+
 1. Começar com o legado respondendo pelas quatro modalidades originais.
    Em paralelo executar o novo cálculo sem gravar pedidos. Comparar valor
    em centavos e categoria de erro. Registrar modalidade, duração e resultado
